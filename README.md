@@ -156,51 +156,61 @@ asciinema play demo/agent-rules-audit-demo.cast
 (local playback — [install asciinema](https://asciinema.org/docs/installation)
 if you don't have it; no account/upload needed.)
 
-## CI example (GitHub Actions)
+## Use in GitHub Actions
 
-```yaml
-- uses: actions/checkout@v4
-- uses: actions/setup-node@v4
-  with: { node-version: 22 }
-- name: Scan instruction files
-  run: |
-    git clone --depth 1 https://github.com/bharat3645/agent-rules-audit /tmp/ara
-    node /tmp/ara/bin/cli.js . --strict
-```
-
-Once published to npm this collapses to `npx agent-rules-audit . --strict`.
-
-## GitHub Code Scanning (SARIF)
-
-`--sarif` emits SARIF 2.1.0 with per-rule `security-severity` metadata, so findings show up as native Code Scanning alerts on the Security tab and inline on pull requests:
+The repo is a composite action. No npm, no install step: it runs the scanner
+from the action checkout on the runner's Node (preinstalled on GitHub-hosted
+runners; add `actions/setup-node` on self-hosted ones).
 
 ```yaml
 name: agent-rules-audit
 on: [push, pull_request]
 
 permissions:
-  security-events: write
   contents: read
+  security-events: write   # only for the SARIF upload
 
 jobs:
   scan:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - name: Fetch scanner
-        run: git clone --depth 1 https://github.com/bharat3645/agent-rules-audit /tmp/ara
-      - name: Scan instruction files
-        run: node /tmp/ara/bin/cli.js . --sarif > results.sarif
-        continue-on-error: true # exit code reflects grade; upload alerts regardless
+      - uses: actions/checkout@v5
+      - uses: bharat3645/agent-rules-audit@main   # pin to a commit SHA in production
+        id: ara
+        with:
+          sarif-file: agent-rules-audit.sarif
       - uses: github/codeql-action/upload-sarif@v4
         if: always()
         with:
-          sarif_file: results.sarif
+          sarif_file: agent-rules-audit.sarif
+          category: agent-rules-audit
 ```
 
-Severity mapping: critical/high → `error`, medium → `warning`, low → `note`; `security-severity` scores (9.5 / 8.0 / 5.0-6.0 / 3.0) drive GitHub's Critical/High/Medium/Low badges.
+The step fails on grade C or worse (exit 2 or 3); findings show up in the log,
+in the job summary and, with the upload step, as Code Scanning alerts.
+
+| Input | Default | Meaning |
+|---|---|---|
+| `paths` | `.` | space-separated paths to scan |
+| `strict` | `false` | `true` fails on any finding, not only on grade C or worse |
+| `sarif-file` | empty | also write SARIF 2.1.0 to this path |
+| `baseline` | empty | baseline file; empty = `.agent-rules-audit.json` if present; `none` = ignore |
+| `fail` | `true` | `false` reports but never fails the step |
+| `working-directory` | `.` | where the scan runs and the baseline is looked up |
+
+Outputs: `grade` (A-F) and `exit-code`. This repo's CI runs the action on itself
+(must grade A) and on a poisoned `AGENTS.md` (must fail with grade F and
+non-empty SARIF) on every push.
+
+Without the action, the CLI works the same way:
+
+```yaml
+- run: |
+    git clone --depth 1 https://github.com/bharat3645/agent-rules-audit /tmp/ara
+    node /tmp/ara/bin/cli.js . --strict
+```
+
+Severity mapping in SARIF: critical/high → `error`, medium → `warning`, low → `note`; `security-severity` scores (9.5 / 8.0 / 5.0-6.0 / 3.0) drive GitHub's Critical/High/Medium/Low badges.
 
 ## Baseline / allowlist
 

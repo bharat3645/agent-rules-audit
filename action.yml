@@ -1,0 +1,98 @@
+name: agent-rules-audit
+description: >-
+  Scan AI agent instruction files (AGENTS.md, CLAUDE.md, .cursorrules, skills,
+  MCP configs) for prompt injection, hidden Unicode, encoded payloads and
+  exfiltration. Offline, zero dependencies; optional SARIF for Code Scanning.
+author: Bharat Singh Parihar
+branding:
+  icon: shield
+  color: red
+
+inputs:
+  paths:
+    description: Space-separated paths to scan, relative to working-directory.
+    required: false
+    default: "."
+  strict:
+    description: "'true' fails the step on any finding, not only on grade C or worse."
+    required: false
+    default: "false"
+  sarif-file:
+    description: >-
+      If set, also write SARIF 2.1.0 to this path (relative to
+      working-directory), for github/codeql-action/upload-sarif.
+    required: false
+    default: ""
+  baseline:
+    description: >-
+      Path to a baseline file. Empty = use .agent-rules-audit.json in
+      working-directory if present. 'none' = ignore any baseline.
+    required: false
+    default: ""
+  fail:
+    description: "'false' reports findings but never fails the step (exit-code is still set)."
+    required: false
+    default: "true"
+  working-directory:
+    description: Directory the scan runs in (baseline discovery is relative to it).
+    required: false
+    default: "."
+
+outputs:
+  grade:
+    description: Overall grade, A to F.
+    value: ${{ steps.scan.outputs.grade }}
+  exit-code:
+    description: "Scanner exit code: 0 A/B, 2 C/D, 3 F, 1 any finding under strict, 4 usage error."
+    value: ${{ steps.scan.outputs.exit-code }}
+
+runs:
+  using: composite
+  steps:
+    - id: scan
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        ARA_CLI: ${{ github.action_path }}/bin/cli.js
+        ARA_PATHS: ${{ inputs.paths }}
+        ARA_STRICT: ${{ inputs.strict }}
+        ARA_SARIF: ${{ inputs.sarif-file }}
+        ARA_BASELINE: ${{ inputs.baseline }}
+        ARA_FAIL: ${{ inputs.fail }}
+      run: |
+        set +e -u -o pipefail   # the runner starts bash with -e; scan exit codes are data here
+        command -v node >/dev/null || { echo "::error::agent-rules-audit needs Node.js >= 18 on the runner (actions/setup-node)"; exit 4; }
+        read -r -a paths <<< "$ARA_PATHS"
+        [ "${#paths[@]}" -eq 0 ] && paths=(.)
+        opts=()
+        case "$ARA_BASELINE" in
+          "") ;;
+          none) opts+=(--no-baseline) ;;
+          *) opts+=(--baseline "$ARA_BASELINE") ;;
+        esac
+        [ "$ARA_STRICT" = "true" ] && opts+=(--strict)
+
+        if [ -n "$ARA_SARIF" ]; then
+          node "$ARA_CLI" "${paths[@]}" "${opts[@]}" --sarif > "$ARA_SARIF" || true
+          echo "SARIF written to $ARA_SARIF"
+        fi
+
+        grade=$(node "$ARA_CLI" "${paths[@]}" "${opts[@]}" --json \
+          | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s).overall.grade)}catch{console.log("")}})')
+
+        node "$ARA_CLI" "${paths[@]}" "${opts[@]}"
+        code=$?
+
+        echo "grade=$grade" >> "$GITHUB_OUTPUT"
+        echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+        {
+          echo "### agent-rules-audit: grade ${grade:-?}"
+          echo
+          echo "Exit code \`$code\` (0 = A/B, 2 = C/D, 3 = F, 1 = finding under strict)."
+        } >> "$GITHUB_STEP_SUMMARY"
+
+        if [ "$code" -ne 0 ]; then
+          echo "::error title=agent-rules-audit::grade ${grade:-?}, exit code $code"
+          [ "$ARA_FAIL" = "false" ] && exit 0
+          exit "$code"
+        fi
