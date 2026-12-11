@@ -1,11 +1,17 @@
 {
   "name": "agent-rules-audit",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Offline scanner for AI agent instruction files (AGENTS.md, CLAUDE.md, .cursorrules, skills, MCP configs) — detects prompt-injection payloads, hidden Unicode, encoded blobs, exfiltration and privilege-escalation patterns. Zero dependencies, zero network calls.",
   "type": "module",
   "bin": {
     "agent-rules-audit": "bin/cli.js"
   },
+  "files": [
+    "bin/",
+    "lib/",
+    "skills/",
+    "CHANGELOG.md"
+  ],
   "scripts": {
     "test": "node --test test/*.test.js"
   },
@@ -25,5 +31,13 @@
     "code-scanning"
   ],
   "author": "Bharat Singh Parihar (https://github.com/bharat3645)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bharat3645/agent-rules-audit.git"
+  },
+  "homepage": "https://github.com/bharat3645/agent-rules-audit#readme",
+  "bugs": {
+    "url": "https://github.com/bharat3645/agent-rules-audit/issues"
+  },
   "license": "MIT"
 }

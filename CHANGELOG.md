@@ -5,6 +5,16 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); versions
 
 ## [Unreleased]
 
+## [0.4.0] - unreleased
+
+Release prepared 2026-12-11; the date is set when the package is published.
+
+- **Packaging**: first npm-ready build. `files` limits the tarball to
+  `bin/`, `lib/`, `skills/` and the docs npm always adds; `repository`,
+  `homepage` and `bugs` added. The version printed by the CLI and written
+  to JSON/SARIF is now read from `package.json` instead of a second
+  hard-coded copy in `lib/scanner.js`.
+
 - **Fixed**: `hidden-unicode` missed variation-selector smuggling entirely.
   A complete injection payload encoded as variation selectors
   (`U+FE00`–`U+FE0F`, `U+E0100`–`U+E01EF`) after a single emoji produced
