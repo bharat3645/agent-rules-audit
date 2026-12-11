@@ -82,4 +82,4 @@ jobs:
           test "$POISON_OUTCOME" = failure
           test "$POISON_GRADE" = F
           test "$POISON_CODE" = 3
-          node -e 'const r=require(process.argv[1]).runs[0].results; if(!r.length) process.exit(1); console.log(r.length+" SARIF results")' "$RUNNER_TEMP/poison/poison.sarif"
+          node -e 'const r=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).runs[0].results; if(!r.length) process.exit(1); console.log(r.length+" SARIF results")' "$RUNNER_TEMP/poison/poison.sarif"
