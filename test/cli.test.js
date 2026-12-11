@@ -98,3 +98,12 @@ test("scanning both projects aggregates", () => {
   assert.equal(report.scannedFiles, 3);
   assert.equal(report.overall.grade, "F");
 });
+
+test("reported version is the package.json version", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { audit } = await import("../lib/scanner.js");
+  const pkg = JSON.parse(
+    readFileSync(new URL("../package.json", import.meta.url), "utf8"),
+  );
+  assert.equal(audit([]).version, pkg.version);
+});
