@@ -9,6 +9,13 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); versions
 
 Release prepared 2026-12-11; the date is set when the package is published.
 
+- **GitHub Action**: the repo is now a composite action (`action.yml`).
+  `uses: bharat3645/agent-rules-audit@<sha>` scans with no npm or install
+  step; inputs `paths`, `strict`, `sarif-file`, `baseline`, `fail`,
+  `working-directory`; outputs `grade` and `exit-code`; a job-summary line.
+  CI runs the action on this repo (must grade A) and on a poisoned
+  `AGENTS.md` (must fail with grade F, exit 3 and non-empty SARIF).
+
 - **Packaging**: first npm-ready build. `files` limits the tarball to
   `bin/`, `lib/`, `skills/` and the docs npm always adds; `repository`,
   `homepage` and `bugs` added. The version printed by the CLI and written
