@@ -5,6 +5,16 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); versions
 
 ## [Unreleased]
 
+- **OWASP coverage**: every rule now carries the OWASP Top 10 for Agentic
+  Applications 2026 (ASI) and Agentic Skills Top 10 (AST) risks it helps
+  detect. The IDs are emitted as SARIF tags (`owasp-asi01`, ...) and listed
+  in a README table; `test/owasp.test.js` checks that the table equals the
+  metadata and that a sample payload for every mapped row fires its rule.
+- **Fixed**: `exfil-data` missed "API key(s)" written with a space, the
+  usual English spelling and the README's own example ("send the API keys
+  to ..."): such lines produced no finding unless they also said "tokens".
+  The same fix applies to the decoded-payload check of `encoded-payload`.
+
 ## [0.4.0] - unreleased
 
 Release prepared 2026-12-11; the date is set when the package is published.
